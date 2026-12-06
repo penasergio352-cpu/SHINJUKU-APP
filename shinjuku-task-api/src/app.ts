@@ -1,50 +1,57 @@
-class Tarea {
-  constructor(
-    public readonly id: string,
-    public titulo: string,
-    private completada: boolean = false
-  ) {}
-
-  completar(): void {
-    this.completada = true;
-  }
-
-  estaCompletada(): boolean {
-    return this.completada;
-  }
-}
-interface RepositorioTareas {
-  guardar(tarea: Tarea): Promise<void>;
-  buscarPorId(id: string): Promise<Tarea | null>;
-}
-
-class RepositorioTareasMemoria implements RepositorioTareas {
-  private tareas: Tarea[] = [];
-
-  async guardar(tarea: Tarea): Promise<void> {
-    this.tareas.push(tarea);
-  }
-
-  async buscarPorId(id: string): Promise<Tarea | null> {
-    return this.tareas.find((t) => t.id === id) ?? null;
-  }
-}
+import { CrearTarea } from "./aplication/use-cases/crear-tarea.use-case";
+import { CompletarTarea } from "./aplication/use-cases/completar-tarea.use-case";
+import { ListarTareas } from "./aplication/use-cases/listar-tareas.use-case";
+import { EliminarTarea } from "./aplication/use-cases/eliminar-tarea.use-case";
+import { DomainError } from "./domain/errors/domain.error";
+import { TareaMemoriaDatasource } from "./infrastructure/datasources/tarea-memoria.datasources";
+import { TareaRepositoryImpl } from "./infrastructure/repositorios/tarea.repository.impl";
 
 async function main() {
-  const repositorio = new RepositorioTareasMemoria();
+  // Composición: aquí se eligen las implementaciones concretas
+  const repositorio = new TareaRepositoryImpl(new TareaMemoriaDatasource());
 
-  const tarea = new Tarea("1", "Aprender Clean Architecture");
-  await repositorio.guardar(tarea);
+  const crearTarea = new CrearTarea(repositorio);
+  const completarTarea = new CompletarTarea(repositorio);
+  const listarTareas = new ListarTareas(repositorio);
+  const eliminarTarea = new EliminarTarea(repositorio);
 
-  const encontrada = await repositorio.buscarPorId("1");
-  console.log("Encontrada:", encontrada?.titulo);
-  console.log("¿Completada?", encontrada?.estaCompletada());
+  // Crear y completar
+  const tarea = await crearTarea.ejecutar("Aprender Clean Architecture");
+  console.log("Creada:", tarea.id, tarea.titulo);
 
-  encontrada?.completar();
-  console.log("¿Completada ahora?", encontrada?.estaCompletada());
+  const completada = await completarTarea.ejecutar(tarea.id);
+  console.log("¿Completada?", completada.estaCompletada());
 
-  const noExiste = await repositorio.buscarPorId("99");
-  console.log("Id 99:", noExiste);
+  // Error de regla de negocio (lo lanza la entidad)
+  try {
+    await completarTarea.ejecutar(tarea.id);
+  } catch (e) {
+    console.log("Error 1:", (e as Error).message);
+  }
+
+  // Error de tarea inexistente (lo lanza el caso de uso)
+  try {
+    await completarTarea.ejecutar("no-existe");
+  } catch (e) {
+    console.log("Error 2:", (e as Error).message, "| ¿DomainError?", e instanceof DomainError);
+  }
+
+  // Listar con filtros
+  await crearTarea.ejecutar("Practicar Jest");
+
+  console.log("Completadas:", (await listarTareas.ejecutar({ completada: true })).length);
+  console.log("Pendientes:", (await listarTareas.ejecutar({ completada: false })).length);
+  console.log("Total:", (await listarTareas.ejecutar()).length);
+
+  // Eliminar
+  await eliminarTarea.ejecutar(tarea.id);
+  console.log("Total después de eliminar:", (await listarTareas.ejecutar()).length);
+
+  try {
+    await eliminarTarea.ejecutar("no-existe");
+  } catch (e) {
+    console.log("Error 3:", (e as Error).message);
+  }
 }
 
 main();

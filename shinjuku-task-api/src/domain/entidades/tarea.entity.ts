@@ -1,3 +1,4 @@
+import { DomainError } from "../errors/domain.error";
 export class Tarea {
   constructor(
     public readonly id: string,
@@ -6,8 +7,11 @@ export class Tarea {
   ) {}
 
   completar(): void {
-    this.completada = true;
+  if (this.completada) {
+    throw new DomainError("La tarea ya está completada");
   }
+  this.completada = true;
+}
 
   estaCompletada(): boolean {
     return this.completada;

@@ -1,6 +1,8 @@
- import { Tarea } from "../entidades/tarea.entity";
+import { Tarea } from "../entidades/tarea.entity";
 
- export interface TareaRepository {
-   guardar(tarea: Tarea): Promise<void>;
-   buscarPorId(id: string): Promise<Tarea | null>;
+export abstract class TareaRepository {
+  abstract guardar(tarea: Tarea): Promise<void>;
+  abstract buscarPorId(id: string): Promise<Tarea | null>;
+  abstract listar(): Promise<Tarea[]>;
+  abstract eliminar(id: string): Promise<void>;
 }
